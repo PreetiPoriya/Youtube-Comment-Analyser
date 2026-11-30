@@ -174,8 +174,8 @@ stages:
       size: 7593186
     - path: src/model/model_evaluation.py
       hash: md5
-      md5: b016d57bcd7a3b13f65772dd241ecc5d
-      size: 6215
+      md5: e8f82a008f6fea7e5e692df3f30e72b5
+      size: 9643
     outs:
     - path: reports/confusion_matrix.png
       hash: md5
