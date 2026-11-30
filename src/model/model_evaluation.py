@@ -149,6 +149,17 @@ def save_confusion_matrix(y_true, y_pred, class_names: dict, file_path: str) -> 
         raise
 
 
+def save_model_info(run_id: str, model_uri: str, file_path: str) -> None:
+    """Save the MLflow run ID and the logged model's URI (read later by register_model.py)."""
+    try:
+        with open(file_path, 'w') as f:
+            json.dump({'run_id': run_id, 'model_uri': model_uri}, f, indent=4)
+        logger.debug('Model info saved to %s', file_path)
+    except Exception as e:
+        logger.error('Error occurred while saving the model info: %s', e)
+        raise
+
+
 def flatten_params(params: dict, prefix: str = '') -> dict:
     """Turn nested params.yaml sections into flat keys like 'model_building.n_estimators'."""
     flat = {}
@@ -161,8 +172,8 @@ def flatten_params(params: dict, prefix: str = '') -> dict:
     return flat
 
 
-def log_to_mlflow(model, params: dict, train_metrics: dict, test_metrics: dict, root_dir: str) -> None:
-    """Log parameters, metrics, plots and the model to the active MLflow run."""
+def log_to_mlflow(model, params: dict, train_metrics: dict, test_metrics: dict, root_dir: str) -> str:
+    """Log parameters, metrics, plots and the model to the active MLflow run. Returns the logged model's URI."""
     try:
         # Parameters from params.yaml
         mlflow.log_params(flatten_params(params))
@@ -186,7 +197,7 @@ def log_to_mlflow(model, params: dict, train_metrics: dict, test_metrics: dict, 
         mlflow.log_artifact(os.path.join(root_dir, 'models/vectorizer.pkl'), artifact_path='vectorizer')
 
         # The model (cloudpickle: the default skops format rejects LightGBM / XGBoost models)
-        mlflow.sklearn.log_model(model, name='model', serialization_format='cloudpickle')
+        model_info = mlflow.sklearn.log_model(model, name='model', serialization_format='cloudpickle')
 
         # Tags
         mlflow.set_tag('model_type', type(model).__name__)
@@ -194,6 +205,7 @@ def log_to_mlflow(model, params: dict, train_metrics: dict, test_metrics: dict, 
         mlflow.set_tag('dataset', 'YouTube Comments')
 
         logger.debug('Everything logged to MLflow')
+        return model_info.model_uri
     except Exception as e:
         logger.error('Error while logging to MLflow: %s', e)
         raise
@@ -203,7 +215,7 @@ def main():
     mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
     mlflow.set_experiment(MLFLOW_EXPERIMENT)
 
-    with mlflow.start_run():
+    with mlflow.start_run() as run:
         try:
             root_dir = get_root_directory()
 
@@ -225,7 +237,10 @@ def main():
             save_confusion_matrix(y_test, test_pred, class_names, os.path.join(root_dir, 'reports/confusion_matrix.png'))
 
             # Log everything to MLflow
-            log_to_mlflow(model, params, train_metrics, test_metrics, root_dir)
+            model_uri = log_to_mlflow(model, params, train_metrics, test_metrics, root_dir)
+
+            # Save the run ID and model URI so that register_model.py knows which model to register
+            save_model_info(run.info.run_id, model_uri, os.path.join(root_dir, 'experiment_info.json'))
 
         except Exception as e:
             logger.error(f"Failed to complete model evaluation: {e}")

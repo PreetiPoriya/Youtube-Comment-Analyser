@@ -1,6 +1,6 @@
 data_ingestion:
   data_url: https://raw.githubusercontent.com/Himanshu-1703/reddit-sentiment-analysis/refs/heads/main/data/reddit.csv
-  test_size: 0.20
+  test_size: 0.21
   random_state: 42
 
 feature_engineering:
