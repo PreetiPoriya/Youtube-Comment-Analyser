@@ -1,0 +1,40 @@
+data_ingestion:
+  data_url: https://raw.githubusercontent.com/Himanshu-1703/reddit-sentiment-analysis/refs/heads/main/data/reddit.csv
+  test_size: 0.20
+  random_state: 42
+
+feature_engineering:
+  max_features: 4000          # Exp 3/4: BoW unigram with 4000 features
+  ngram_range: [1, 1]
+  label_map: {-1: 2, 0: 0, 1: 1}   # original label -> model label (XGBoost needs 0,1,2). 2 = negative, 0 = neutral, 1 = positive
+
+model_building:
+  model_type: stacking        # stacking (Exp 10 best) | lightgbm (Exp 7 best, single model)
+  random_state: 42
+  stacking_cv: 3              # folds used to build the master's training data
+
+  lgbm:                       # Exp 7 best parameters (also the LightGBM inside the stack)
+    n_estimators: 707
+    learning_rate: 0.1676107065763093
+    max_depth: 8
+    num_leaves: 11
+    min_child_samples: 5
+    subsample: 0.6539239760324718
+    subsample_freq: 1
+    colsample_bytree: 0.6173163539728649
+    reg_alpha: 3.70244873027349e-06
+    reg_lambda: 0.00018436910498686448
+
+  xgb:                        # Exp 10 best parameters for the SVM-master stack
+    n_estimators: 606
+    learning_rate: 0.17496438829720953
+    max_depth: 8
+    subsample: 0.5612549835428005
+    colsample_bytree: 0.4463375661635134
+    reg_alpha: 0.027983348087683563
+    reg_lambda: 1.1457897164913764
+
+  meta:                       # the master (meta-learner) of the stack
+    type: svm                 # svm (Exp 10 best, test macro F1 0.8510) 
+    C: 1.3825469957818952
+    kernel: rbf               # svm only

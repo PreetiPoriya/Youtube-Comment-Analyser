@@ -1,0 +1,187 @@
+schema: '2.0'
+stages:
+  data_ingestion:
+    cmd: python src/data/data_ingestion.py
+    deps:
+    - path: src/data/data_ingestion.py
+      hash: md5
+      md5: 676a732b99be412a6534a93e0b5fefb7
+      size: 4881
+    params:
+      params.yaml:
+        data_ingestion.data_url: 
+          https://raw.githubusercontent.com/Himanshu-1703/reddit-sentiment-analysis/refs/heads/main/data/reddit.csv
+        data_ingestion.random_state: 42
+        data_ingestion.test_size: 0.2
+    outs:
+    - path: data/raw/test.csv
+      hash: md5
+      md5: 7543dc2bae90db8be7d7066e45bf6f2f
+      size: 1339353
+    - path: data/raw/train.csv
+      hash: md5
+      md5: 9f24dbb77b14e2a6d92dc568d093286e
+      size: 5580348
+  data_preprocessing:
+    cmd: python src/data/data_preprocessing.py
+    deps:
+    - path: data/raw/test.csv
+      hash: md5
+      md5: 7543dc2bae90db8be7d7066e45bf6f2f
+      size: 1339353
+    - path: data/raw/train.csv
+      hash: md5
+      md5: 9f24dbb77b14e2a6d92dc568d093286e
+      size: 5580348
+    - path: src/data/data_preprocessing.py
+      hash: md5
+      md5: feddc4393d03f6e674b890b6c2323a91
+      size: 7369
+    outs:
+    - path: data/interim/test_processed.csv
+      hash: md5
+      md5: 8a5e366d2c53e98e63f27fb584b54dd3
+      size: 970439
+    - path: data/interim/train_processed.csv
+      hash: md5
+      md5: e67d500638bb9a0eae55a35a5dc85663
+      size: 4036622
+  feature_engineering:
+    cmd: python src/features/feature_engineering.py
+    deps:
+    - path: data/interim/test_processed.csv
+      hash: md5
+      md5: 8a5e366d2c53e98e63f27fb584b54dd3
+      size: 970439
+    - path: data/interim/train_processed.csv
+      hash: md5
+      md5: e67d500638bb9a0eae55a35a5dc85663
+      size: 4036622
+    - path: src/features/feature_engineering.py
+      hash: md5
+      md5: 21c764209c80cb31771ae9bd349c2ca9
+      size: 6032
+    params:
+      params.yaml:
+        feature_engineering.label_map:
+          -1: 2
+          0: 0
+          1: 1
+        feature_engineering.max_features: 4000
+        feature_engineering.ngram_range:
+        - 1
+        - 1
+    outs:
+    - path: data/processed/X_test.npz
+      hash: md5
+      md5: a69fa31f89fea6902d7ff4152dbd5fb2
+      size: 202080
+    - path: data/processed/X_train.npz
+      hash: md5
+      md5: 88539b849a76e94c2ff94c8ea7e89ec0
+      size: 863197
+    - path: data/processed/y_test.npy
+      hash: md5
+      md5: d16f4f95bbe97fe036bd977f79c86332
+      size: 57600
+    - path: data/processed/y_train.npy
+      hash: md5
+      md5: db7d85d56993f0c9ec7304a9e2e5a5dd
+      size: 232400
+    - path: models/label_map.json
+      hash: md5
+      md5: 358c60a5cd61d3c0a217b4da760d491f
+      size: 156
+    - path: models/vectorizer.pkl
+      hash: md5
+      md5: f1126d94e12470e1faeacd057dccc726
+      size: 113255
+  model_building:
+    cmd: python src/model/model_building.py
+    deps:
+    - path: data/processed/X_train.npz
+      hash: md5
+      md5: 88539b849a76e94c2ff94c8ea7e89ec0
+      size: 863197
+    - path: data/processed/y_train.npy
+      hash: md5
+      md5: db7d85d56993f0c9ec7304a9e2e5a5dd
+      size: 232400
+    - path: src/model/model_building.py
+      hash: md5
+      md5: a434aefe5c5e420466108818a192105c
+      size: 6042
+    params:
+      params.yaml:
+        model_building:
+          model_type: stacking
+          random_state: 42
+          stacking_cv: 3
+          lgbm:
+            n_estimators: 707
+            learning_rate: 0.1676107065763093
+            max_depth: 8
+            num_leaves: 11
+            min_child_samples: 5
+            subsample: 0.6539239760324718
+            subsample_freq: 1
+            colsample_bytree: 0.6173163539728649
+            reg_alpha: 3.70244873027349e-06
+            reg_lambda: 0.00018436910498686448
+          xgb:
+            n_estimators: 606
+            learning_rate: 0.17496438829720953
+            max_depth: 8
+            subsample: 0.5612549835428005
+            colsample_bytree: 0.4463375661635134
+            reg_alpha: 0.027983348087683563
+            reg_lambda: 1.1457897164913764
+          meta:
+            type: svm
+            C: 1.3825469957818952
+            kernel: rbf
+    outs:
+    - path: models/model.pkl
+      hash: md5
+      md5: 3d556285e70dd41ab8ba35c68e884a67
+      size: 7593186
+  model_evaluation:
+    cmd: python src/model/model_evaluation.py
+    deps:
+    - path: data/processed/X_test.npz
+      hash: md5
+      md5: a69fa31f89fea6902d7ff4152dbd5fb2
+      size: 202080
+    - path: data/processed/X_train.npz
+      hash: md5
+      md5: 88539b849a76e94c2ff94c8ea7e89ec0
+      size: 863197
+    - path: data/processed/y_test.npy
+      hash: md5
+      md5: d16f4f95bbe97fe036bd977f79c86332
+      size: 57600
+    - path: data/processed/y_train.npy
+      hash: md5
+      md5: db7d85d56993f0c9ec7304a9e2e5a5dd
+      size: 232400
+    - path: models/label_map.json
+      hash: md5
+      md5: 358c60a5cd61d3c0a217b4da760d491f
+      size: 156
+    - path: models/model.pkl
+      hash: md5
+      md5: 3d556285e70dd41ab8ba35c68e884a67
+      size: 7593186
+    - path: src/model/model_evaluation.py
+      hash: md5
+      md5: b016d57bcd7a3b13f65772dd241ecc5d
+      size: 6215
+    outs:
+    - path: reports/confusion_matrix.png
+      hash: md5
+      md5: c98f4bd65a9b18bdf0d29e786181439d
+      size: 22513
+    - path: reports/metrics.json
+      hash: md5
+      md5: 9098fb916a74af783a3795b68c2d0f60
+      size: 966
