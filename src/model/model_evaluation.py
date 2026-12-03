@@ -9,6 +9,7 @@ import pickle
 import logging
 import mlflow
 import mlflow.sklearn
+from mlflow.models import infer_signature
 import matplotlib
 matplotlib.use('Agg')                       # no screen needed: save the plot to a file
 import matplotlib.pyplot as plt
@@ -172,8 +173,9 @@ def flatten_params(params: dict, prefix: str = '') -> dict:
     return flat
 
 
-def log_to_mlflow(model, params: dict, train_metrics: dict, test_metrics: dict, root_dir: str) -> str:
-    """Log parameters, metrics, plots and the model to the active MLflow run. Returns the logged model's URI."""
+def log_to_mlflow(model, params: dict, train_metrics: dict, test_metrics: dict, root_dir: str, X_sample) -> str:
+    """Log parameters, metrics, plots and the model to the active MLflow run. Returns the logged model's URI.
+    X_sample: a few rows of the model's input features, used to record the model's input/output schema."""
     try:
         # Parameters from params.yaml
         mlflow.log_params(flatten_params(params))
@@ -196,8 +198,13 @@ def log_to_mlflow(model, params: dict, train_metrics: dict, test_metrics: dict, 
         # The fitted vectorizer (needed to turn new comments into features, e.g. in the plugin)
         mlflow.log_artifact(os.path.join(root_dir, 'models/vectorizer.pkl'), artifact_path='vectorizer')
 
+        # Schema (signature): the shape and type of the model's input and output
+        signature = infer_signature(X_sample, model.predict(X_sample))
+        logger.debug('Model signature: %s', signature)
+
         # The model (cloudpickle: the default skops format rejects LightGBM / XGBoost models)
-        model_info = mlflow.sklearn.log_model(model, name='model', serialization_format='cloudpickle')
+        model_info = mlflow.sklearn.log_model(model, name='model', signature=signature,
+                                              serialization_format='cloudpickle')
 
         # Tags
         mlflow.set_tag('model_type', type(model).__name__)
@@ -236,8 +243,8 @@ def main():
             save_metrics({'train': train_metrics, 'test': test_metrics}, os.path.join(root_dir, 'reports/metrics.json'))
             save_confusion_matrix(y_test, test_pred, class_names, os.path.join(root_dir, 'reports/confusion_matrix.png'))
 
-            # Log everything to MLflow
-            model_uri = log_to_mlflow(model, params, train_metrics, test_metrics, root_dir)
+            # Log everything to MLflow (the first 5 test rows are enough to record the input/output schema)
+            model_uri = log_to_mlflow(model, params, train_metrics, test_metrics, root_dir, X_test[:5])
 
             # Save the run ID and model URI so that register_model.py knows which model to register
             save_model_info(run.info.run_id, model_uri, os.path.join(root_dir, 'experiment_info.json'))

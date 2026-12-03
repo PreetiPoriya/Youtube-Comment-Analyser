@@ -11,4 +11,4 @@ xgboost
 mlflow
 matplotlib
 seaborn
-dvc
+dvc[s3]
