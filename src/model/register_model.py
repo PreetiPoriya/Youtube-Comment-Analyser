@@ -8,7 +8,7 @@ import mlflow
 from mlflow.tracking import MlflowClient
 
 # MLflow settings (set the MLFLOW_TRACKING_URI environment variable to override the default server)
-MLFLOW_TRACKING_URI = os.getenv('MLFLOW_TRACKING_URI', 'http://ec2-13-60-172-111.eu-north-1.compute.amazonaws.com:5000/')
+MLFLOW_TRACKING_URI = os.getenv('MLFLOW_TRACKING_URI', 'http://ec2-13-61-21-228.eu-north-1.compute.amazonaws.com:5000/')
 MODEL_NAME = 'yt_chrome_plugin_model'
 MODEL_ALIAS = 'staging'      # aliases replace the old "Staging" stage in recent MLflow versions
 
