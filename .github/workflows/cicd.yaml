@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
 
     # Shared by every step: AWS (DVC remote + MLflow artifacts on S3) and the MLflow server address.
-    # All the Python scripts and the Flask app read MLFLOW_TRACKING_URI from the environment.
+    # All the Python scripts and the Flask app read MLFLOW_TRACKING_URI from the env.
     env:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
