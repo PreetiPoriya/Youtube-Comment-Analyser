@@ -6,87 +6,69 @@ jobs:
   project-testing:
     runs-on: ubuntu-latest
 
-    steps: 
-      - name: checkout code
-        uses: actions/checkout@v3
+    # Shared by every step: AWS (DVC remote + MLflow artifacts on S3) and the MLflow server address.
+    # All the Python scripts and the Flask app read MLFLOW_TRACKING_URI from the environment.
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: eu-north-1  # Replace with your AWS region
+      MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
 
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
           python-version: '3.10'
-
-      - name: Cache pip dependencies
-        uses: actions/cache@v3
-        with:
-          path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ hashFiles('requirements.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-pip-
+          cache: 'pip'                      # caches pip downloads, keyed on requirements.txt
 
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
 
       - name: Run pipeline
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: eu-north-1  # Replace with your AWS region
-        run: |
-          dvc repro
+        run: dvc repro
 
       - name: Push DVC-tracked data to remote
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: eu-north-1  # Replace with your AWS region
-        run: |
-          dvc push
+        run: dvc push
 
-      - name: Install test dependencies  # install pytest for testing installing it separately because we don't need it for the deployment
-        run: | 
-          pip install pytest   
+      # pytest is installed separately because it is not needed for the deployment
+      - name: Install test dependencies
+        run: pip install pytest
 
       - name: Run model loading test
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: eu-north-1
-        run: |
-          pytest scripts/test_load_model.py
+        run: pytest scripts/test_load_model.py
 
       - name: Run model signature test
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: eu-north-1
-        run: |
-          pytest scripts/test_model_signature.py
+        run: pytest scripts/test_model_signature.py
 
       - name: Run model performance test
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: eu-north-1
-        run: |
-          pytest scripts/test_model_performance.py
+        run: pytest scripts/test_model_performance.py
 
-      - name: Promote model to production
-        if: success()
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: eu-north-1
-        run: python scripts/promote_model.py
-
-      - name: Start Flask App
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: eu-north-1
+      - name: Start Flask app
         run: |
-          nohup python flask_app/app.py &
+          nohup python flask_app/app.py > flask.log 2>&1 &
+          # The app loads the model from MLflow at startup, so wait until it answers (max 5 minutes)
+          for i in $(seq 1 60); do
+            if curl -s http://localhost:5000/ > /dev/null; then
+              echo "Flask is up"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Flask did not start in time:"
+          cat flask.log
+          exit 1
 
       - name: Run Flask API tests
-        run: |
-          pytest scripts/test_flask_api.py
+        run: pytest scripts/test_flask_api.py -v
+
+      # Promotion is the last step: it only happens when every test above passed
+      - name: Promote model to production
+        run: python scripts/promote_model.py
+
+      - name: Show Flask log if something failed
+        if: failure()
+        run: cat flask.log || true
