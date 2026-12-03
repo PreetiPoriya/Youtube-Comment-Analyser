@@ -34,3 +34,23 @@ jobs:
           AWS_DEFAULT_REGION: eu-north-1  # Replace with your AWS region
         run: |
           dvc repro
+
+      - name: Push DVC-tracked data to remote
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: eu-north-1  # Replace with your AWS region
+        run: |
+          dvc push
+
+      - name: Install test dependencies  # install pytest for testing installing it separately because we don't need it for the deployment
+        run: | 
+          pip install pytest   
+
+      - name: Run model loading test
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: eu-north-1
+        run: |
+          pytest scripts/test_load_model.py
