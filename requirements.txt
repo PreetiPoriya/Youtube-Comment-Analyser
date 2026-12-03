@@ -34,6 +34,7 @@ colorama==0.4.6
 commonmark==0.9.1
 configobj==5.0.8
 contourpy==1.2.1
+contractions==0.1.73
 cryptography==43.0.0
 cycler==0.12.1
 dacite==1.6.0
@@ -56,6 +57,7 @@ dvc-render==1.0.2
 dvc-s3==3.2.0
 dvc-studio-client==0.21.0
 dvc-task==0.4.0
+emoji==2.16.0
 entrypoints==0.4
 filelock==3.15.4
 Flask==3.0.3
