@@ -31,7 +31,7 @@ CORS(app)  # Enable CORS for all routes
 # ----------------------------------------------------------------------------------------------
 # Settings (same server and model name as src/model/register_model.py)
 # ----------------------------------------------------------------------------------------------
-MLFLOW_TRACKING_URI = os.getenv('MLFLOW_TRACKING_URI', 'http://ec2-13-60-12-160.eu-north-1.compute.amazonaws.com:5000/')
+MLFLOW_TRACKING_URI = os.getenv('MLFLOW_TRACKING_URI', 'http://ec2-13-61-21-228.eu-north-1.compute.amazonaws.com:5000')
 MODEL_NAME = 'yt_chrome_plugin_model'
 MODEL_ALIAS = 'staging'          # change to e.g. 'production' once you promote a version
 

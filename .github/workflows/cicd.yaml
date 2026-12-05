@@ -13,6 +13,8 @@ jobs:
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
       AWS_DEFAULT_REGION: eu-north-1  # Replace with your AWS region
       MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+      ECR_REGISTRY: ${{ secrets.ECR_REGISTRY }}
+      ECR_REPOSITORY: yt-chrome-plugin
 
     steps:
       - name: Checkout code
@@ -68,6 +70,28 @@ jobs:
       # Promotion is the last step: it only happens when every test above passed
       - name: Promote model to production
         run: python scripts/promote_model.py
+
+
+      - name: Login to AWS ECR
+        if: success()
+        run: |
+          aws ecr get-login-password --region eu-north-1 | docker login --username AWS --password-stdin $ECR_REGISTRY
+
+
+      - name: Build Docker image
+        if: success()
+        run: |
+          docker build -t yt-chrome-plugin .
+
+      - name: Tag Docker image
+        if: success()
+        run: |
+          docker tag yt-chrome-plugin:latest ${ECR_REGISTRY}/${ECR_REPOSITORY}:v1
+
+      - name: Push Docker image to AWS ECR
+        if: success()
+        run: |
+          docker push ${ECR_REGISTRY}/${ECR_REPOSITORY}:v1
 
       - name: Show Flask log if something failed
         if: failure()
