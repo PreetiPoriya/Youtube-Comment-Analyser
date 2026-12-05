@@ -14,7 +14,7 @@ jobs:
       AWS_DEFAULT_REGION: eu-north-1  # Replace with your AWS region
       MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
       ECR_REGISTRY: ${{ secrets.ECR_REGISTRY }}
-      ECR_REPOSITORY: yt-chrome-plugin
+      ECR_REPOSITORY: yt-chrome-plugin-api
 
     steps:
       - name: Checkout code
@@ -75,18 +75,18 @@ jobs:
       - name: Login to AWS ECR
         if: success()
         run: |
-          aws ecr get-login-password --region eu-north-1 | docker login --username AWS --password-stdin $ECR_REGISTRY
+          aws ecr get-login-password --region eu-north-1 | docker login --username AWS --password-stdin ${ECR_REGISTRY}
 
 
       - name: Build Docker image
         if: success()
         run: |
-          docker build -t yt-chrome-plugin .
+          docker build -t ${ECR_REPOSITORY} .
 
       - name: Tag Docker image
         if: success()
         run: |
-          docker tag yt-chrome-plugin:latest ${ECR_REGISTRY}/${ECR_REPOSITORY}:v1
+          docker tag ${ECR_REPOSITORY}:latest ${ECR_REGISTRY}/${ECR_REPOSITORY}:v1
 
       - name: Push Docker image to AWS ECR
         if: success()
